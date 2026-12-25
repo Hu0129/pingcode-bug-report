@@ -1,0 +1,9 @@
+node_modules/
+.pingcode/
+.env
+.env.*
+*.log
+report.json
+update.json
+evidence/
+screenshots/

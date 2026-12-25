@@ -1,0 +1,19 @@
+{
+  "name": "pingcode-bug-report",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Screenshot-first PingCode bug submission with inline evidence verification",
+  "license": "MIT",
+  "bin": {
+    "pingcode-bug-report": "bin/pingcode-bug-report.js"
+  },
+  "scripts": {
+    "test": "node --test tests/submit.test.js tests/update_existing.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@metaphorli/pingcode-cli": "0.16.0"
+  }
+}
