@@ -8,7 +8,7 @@
     "pingcode-bug-report": "bin/pingcode-bug-report.js"
   },
   "scripts": {
-    "test": "node --test tests/submit.test.js tests/update_existing.test.js"
+    "test": "node --test tests/client.test.js tests/submit.test.js tests/update_existing.test.js"
   },
   "engines": {
     "node": ">=20"

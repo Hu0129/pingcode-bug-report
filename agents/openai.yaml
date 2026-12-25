@@ -1,0 +1,4 @@
+interface:
+  display_name: "PingCode Bug 提交与更新"
+  short_description: "从测试截图创建或更新 PingCode 缺陷，原图内嵌正文证据并回查"
+  default_prompt: "Use $pingcode-bug-report to create or update a PingCode bug with my evidence."

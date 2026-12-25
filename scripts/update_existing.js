@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const core = require('@metaphorli/pingcode-cli/scripts/core.js');
+const { createClient } = require('./client.js');
 
 function requiredText(value, label) {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`);
@@ -177,15 +178,7 @@ async function main(argv) {
     throw new Error('Usage: node update_existing.js --input report.json (--dry-run | --submit)');
   }
   const report = validateUpdate(JSON.parse(fs.readFileSync(argv[inputIndex + 1], 'utf8')));
-  const client = new core.PingCodeClient({
-    token: process.env.PINGCODE_ACCESS_TOKEN,
-    client_id: process.env.PINGCODE_CLIENT_ID,
-    client_secret: process.env.PINGCODE_CLIENT_SECRET,
-    base_url: process.env.PINGCODE_BASE_URL,
-    grant_type: process.env.PINGCODE_GRANT_TYPE || 'auto',
-    token_cache: process.env.PINGCODE_TOKEN_CACHE,
-    workspace_cache: process.env.PINGCODE_WORKSPACE_CACHE || null,
-  });
+  const client = createClient();
   const result = await updateExisting(client, report, argv.includes('--dry-run'));
   console.log(JSON.stringify(result, null, 2));
   if (result.status === 'partial') process.exitCode = 2;

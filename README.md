@@ -12,7 +12,7 @@ Requires Node.js 20 or newer.
 npm ci
 ```
 
-Use either `PINGCODE_ACCESS_TOKEN`, `PINGCODE_CLIENT_ID` plus `PINGCODE_CLIENT_SECRET`, or a user token cached by `pingcode auth login`. These are environment variables or an existing token cache, never repository files. Optional: `PINGCODE_TOKEN_CACHE`, `PINGCODE_BASE_URL`, `PINGCODE_WORKSPACE_CACHE`. The workspace cache is disabled by default for this tool.
+Use either `PINGCODE_ACCESS_TOKEN`, `PINGCODE_CLIENT_ID` plus `PINGCODE_CLIENT_SECRET`, or a user token cached by `pingcode auth login`. These are environment variables or an existing token cache, never repository files. Optional: `PINGCODE_TOKEN_CACHE`, `PINGCODE_BASE_URL`, `PINGCODE_WORKSPACE_CACHE`. The workspace cache is disabled by default for this tool. For an existing local encrypted-token bridge, set `PINGCODE_TOKEN_HELPER` to a JavaScript module exporting `configureToken()`; on Codex machines, the tool also detects `~/.codex/mcp/pingcode-cli/token.js` when no other credentials or token cache are configured. The bridge and its encrypted token file stay outside this repository.
 
 For Codex, the repository root is also a skill: place it at `~/.codex/skills/pingcode-bug-report` and run `npm ci` there. `SKILL.md` describes the screenshot triage workflow.
 
@@ -33,11 +33,12 @@ Save a UTF-8 JSON file outside this repository:
   "materialId": "DOC-1",
   "priority": "Normal",
   "severity": "P2",
-  "assignee": "Current User"
+  "assignee": "Current User",
+  "backendDevelopers": ["Current User"]
 }
 ```
 
-`area` is `frontend`, `backend`, or `both`. The tool adds its Chinese area prefix to the title. Project, priority, severity, and assignee names or IDs must uniquely match live PingCode options. `assignee`, `links`, and `materialId` are optional; `images` must contain at least one absolute PNG, JPEG, or WebP path. If the project uses a nonstandard severity field, set `severityPropertyId` to its field ID. The agent should not infer priority, severity, ownership, or an expected result without evidence.
+`area` is `frontend`, `backend`, or `both`. The tool adds its Chinese area prefix to the title. Project, priority, severity, and assignee names or IDs must uniquely match live PingCode options. `assignee`, `links`, `materialId`, `frontendDevelopers`, and `backendDevelopers` are optional; `images` must contain at least one absolute PNG, JPEG, or WebP path. Developer arrays are only written when supplied, using the legacy field IDs `qianduankaifa` and `houduankaifa`; override these with `developerPropertyIds: {"frontend":"field_id","backend":"field_id"}` if your project differs. The tool validates the fields against the target project. If the project uses a nonstandard severity field, set `severityPropertyId` to its field ID. The agent should not infer priority, severity, ownership, or an expected result without evidence.
 
 ```sh
 node bin/pingcode-bug-report.js create --input C:/path/report.json --dry-run

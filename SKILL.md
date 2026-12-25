@@ -25,6 +25,8 @@ Classify frontend only when rendering or interaction is wrong despite correct AP
 
 Confirm the project and a usable locator when they are not clear. A screenshot visible in chat is not automatically a local file: obtain its actual local path before submission. If the image bytes are inaccessible, ask for a file or path and do not claim it was attached.
 
+Assign the bug with `assignee` when requested. Set `frontendDevelopers` or `backendDevelopers` only when the user names those developers; the tool validates the corresponding project properties. Do not assume an old assignee or developer is the current user.
+
 ## Create
 
 See [README.md](README.md) for the JSON schema and credential setup. Save a report JSON outside the repository, with absolute local image paths. Run `node bin/pingcode-bug-report.js create --input FILE --dry-run` and inspect resolved fields and upload plan. Then, when the user has requested submission and the facts are clear, run `--submit` without redundant approval.

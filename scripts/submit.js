@@ -4,7 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const core = require('@metaphorli/pingcode-cli/scripts/core.js');
+const { createClient } = require('./client.js');
 const AREA_NAMES = { frontend: '前端', backend: '后端', both: '前后端' };
+const DEFAULT_DEVELOPER_PROPERTIES = { frontend: 'qianduankaifa', backend: 'houduankaifa' };
 
 function requiredText(value, label) {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`);
@@ -63,6 +65,31 @@ function validateReport(raw) {
   });
   report.materialId = report.materialId ? requiredText(report.materialId, 'materialId') : null;
   report.assignee = report.assignee ? requiredText(report.assignee, 'assignee') : null;
+  for (const key of ['frontendDevelopers', 'backendDevelopers']) {
+    report[key] = report[key] || [];
+    if (!Array.isArray(report[key])) throw new Error(`${key} must be an array`);
+    report[key] = report[key].map((name) => requiredText(name, key));
+  }
+  if (report.area === 'frontend' && report.backendDevelopers.length) {
+    throw new Error('Backend developers conflict with frontend area');
+  }
+  if (report.area === 'backend' && report.frontendDevelopers.length) {
+    throw new Error('Frontend developers conflict with backend area');
+  }
+  if (report.developerPropertyIds !== undefined &&
+      (!report.developerPropertyIds || typeof report.developerPropertyIds !== 'object' ||
+        Array.isArray(report.developerPropertyIds))) {
+    throw new Error('developerPropertyIds must be an object');
+  }
+  report.developerPropertyIds = { ...DEFAULT_DEVELOPER_PROPERTIES,
+    ...(report.developerPropertyIds || {}) };
+  for (const key of ['frontend', 'backend']) {
+    report.developerPropertyIds[key] = requiredText(report.developerPropertyIds[key],
+      `developerPropertyIds.${key}`);
+  }
+  if (report.developerPropertyIds.frontend === report.developerPropertyIds.backend) {
+    throw new Error('Developer property IDs must be distinct');
+  }
   report.severityPropertyId = report.severityPropertyId ?
     requiredText(report.severityPropertyId, 'severityPropertyId') : 'severity';
   const prefix = `[${AREA_NAMES[report.area]}]`;
@@ -165,11 +192,22 @@ async function resolveBody(client, report) {
     description: buildDescription(report),
     properties: { [report.severityPropertyId]: severity._id || severity.id },
   };
-  if (report.assignee) {
+  const requestedDevelopers = {
+    frontend: report.frontendDevelopers,
+    backend: report.backendDevelopers,
+  };
+  if (report.assignee || report.frontendDevelopers.length || report.backendDevelopers.length) {
     const people = core.pageValues(await core.cacheUsers(client, projectId))
       .map((member) => member.user).filter(Boolean);
-    body.assignee_id = unique(people, `user ${report.assignee}`, (u) =>
-      [u.id, u.name, u.display_name].includes(report.assignee)).id;
+    const userId = (name) => unique(people, `user ${name}`, (u) =>
+      [u.id, u.name, u.display_name].includes(name)).id;
+    if (report.assignee) body.assignee_id = userId(report.assignee);
+    for (const [area, names] of Object.entries(requestedDevelopers)) {
+      if (!names.length) continue;
+      const fieldId = report.developerPropertyIds[area];
+      unique(properties, `developer property ${fieldId}`, (property) => property.id === fieldId);
+      body.properties[fieldId] = names.map(userId);
+    }
   }
   return { body, project: project.name };
 }
@@ -192,6 +230,8 @@ async function submit(client, report, dryRun, {
     return {
       status: 'preview', project, title: body.title, priorityId: body.priority_id,
       severityId: body.properties[report.severityPropertyId], assigneeId: body.assignee_id || null,
+      frontendIds: body.properties[report.developerPropertyIds.frontend] || [],
+      backendIds: body.properties[report.developerPropertyIds.backend] || [],
       imageNames: report.images.map((file) => path.basename(file)), description: body.description,
       imageUpload: '/v2/public_images',
     };
@@ -213,10 +253,18 @@ async function submit(client, report, dryRun, {
   try {
     const saved = await client.request('GET', `/v2/pjm/workitems/${item.id}`,
       { include_public_image_token: 'description' });
+    const developersVerified = ['frontend', 'backend'].every((area) => {
+      const expected = body.properties[report.developerPropertyIds[area]];
+      if (!expected) return true;
+      const actual = saved.properties?.[report.developerPropertyIds[area]];
+      return Array.isArray(actual) && actual.length === expected.length &&
+        expected.every((id) => actual.some((person) => (person?.id || person) === id));
+    });
     outcome.verified = saved.id === item.id &&
       saved.priority?.id === body.priority_id &&
       saved.properties?.[report.severityPropertyId] ===
-        body.properties[report.severityPropertyId];
+        body.properties[report.severityPropertyId] &&
+      (!body.assignee_id || saved.assignee?.id === body.assignee_id) && developersVerified;
     outcome.inlineVerified = images.every((image) =>
       saved.description?.includes(`<img src="${escapeHtml(image.url)}"`));
     if (outcome.inlineVerified) {
@@ -237,15 +285,7 @@ async function main(argv) {
     throw new Error('Usage: node submit.js --input report.json (--dry-run | --submit)');
   }
   const report = validateReport(JSON.parse(fs.readFileSync(argv[inputIndex + 1], 'utf8')));
-  const client = new core.PingCodeClient({
-    token: process.env.PINGCODE_ACCESS_TOKEN,
-    client_id: process.env.PINGCODE_CLIENT_ID,
-    client_secret: process.env.PINGCODE_CLIENT_SECRET,
-    base_url: process.env.PINGCODE_BASE_URL,
-    grant_type: process.env.PINGCODE_GRANT_TYPE || 'auto',
-    token_cache: process.env.PINGCODE_TOKEN_CACHE,
-    workspace_cache: process.env.PINGCODE_WORKSPACE_CACHE || null,
-  });
+  const client = createClient();
   const result = await submit(client, report, argv.includes('--dry-run'));
   console.log(JSON.stringify(result, null, 2));
   if (result.status === 'partial') process.exitCode = 2;

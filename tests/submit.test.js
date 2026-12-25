@@ -7,7 +7,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const {
-  validateReport, buildDescription, uploadPublicImage, verifyPublicImage, submit,
+  validateReport, buildDescription, uploadPublicImage, verifyPublicImage, resolveBody, submit,
 } = require('../scripts/submit.js');
 const core = require('@metaphorli/pingcode-cli/scripts/core.js');
 
@@ -40,7 +40,7 @@ function mockDictionaries() {
   core.cacheWorkItemPriorities = async () => ({ values: [{ id: 'priority-1', name: '最低' }] });
   core.cacheWorkItemProperties = async () => ({ values: [{
     id: 'severity', options: [{ _id: 'severity-1', text: 'P3' }],
-  }] });
+  }, { id: 'qianduankaifa' }, { id: 'houduankaifa' }] });
   core.cacheUsers = async () => ({ values: [{
     user: { id: 'user-1', display_name: '测试用户' },
   }] });
@@ -88,6 +88,25 @@ test('uploads the original file through the rich-text image endpoint', async () 
     assert.equal(result.originUrl, SRC + '/origin-url');
     assert.equal(result.size, PNG.length);
   } finally {
+    f.cleanup();
+  }
+});
+
+test('resolves optional developer fields without adding them to other projects', async () => {
+  const f = fixture();
+  const restore = mockDictionaries();
+  try {
+    const noDeveloper = await resolveBody({}, validateReport(f.report));
+    assert.deepEqual(noDeveloper.body.properties, { severity: 'severity-1' });
+    const backend = await resolveBody({}, validateReport({
+      ...f.report, backendDevelopers: ['测试用户'],
+    }));
+    assert.deepEqual(backend.body.properties.houduankaifa, ['user-1']);
+    assert.throws(() => validateReport({
+      ...f.report, frontendDevelopers: ['测试用户'],
+    }), /conflict with backend area/);
+  } finally {
+    restore();
     f.cleanup();
   }
 });
@@ -146,7 +165,7 @@ test('creates one bug with a native inline image and verifies the saved result',
       if (method === 'GET' && endpoint === '/v2/pjm/workitems/item-1') {
         assert.equal(params.include_public_image_token, 'description');
         return {
-          id: 'item-1', priority: { id: 'priority-1' },
+          id: 'item-1', priority: { id: 'priority-1' }, assignee: { id: 'user-1' },
           properties: { severity: 'severity-1' },
           description: createdDescription, public_image_token: 'temporary-token',
         };
